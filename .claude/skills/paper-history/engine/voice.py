@@ -48,15 +48,33 @@ def synth(beats, out_dir, voice="af_heart", speed=1.0, lang="en-us"):
     return path, timing, len(full) / sr
 
 
+def _asr_words(x16, model, language):
+    """Whisper words; if Whisper can't load (e.g. huggingface.co is blocked), Russian sherpa-onnx from GitHub."""
+    try:
+        from faster_whisper import WhisperModel
+        m = WhisperModel(model, device="cpu", compute_type="int8")
+        segs, _ = m.transcribe(x16, word_timestamps=True, language=language)
+        return [w for s in segs for w in (s.words or [])]
+    except Exception as err:
+        import glob, subprocess, tempfile, types
+        repo = os.environ.get("MONTAZH_REPO", "/home/user/montazh-skills")
+        mods = glob.glob(f"{repo}/work/_models/sherpa-*-ru-*") + glob.glob(f"{repo}/work/clean-cut/models/sherpa-*-ru-*")
+        tr = f"{repo}/.claude/skills/clean-cut/template/scripts/transcribe.py"
+        if not mods or not os.path.exists(tr):
+            raise
+        print(f"Whisper unavailable ({type(err).__name__}), using sherpa-onnx (ru)", flush=True)
+        tmp = tempfile.mktemp(suffix=".wav"); sf.write(tmp, x16, 16000, subtype="PCM_16")
+        out = subprocess.run(["python3", tr, tmp, mods[0]], capture_output=True, text=True, check=True).stdout
+        os.remove(tmp)
+        return [types.SimpleNamespace(word=w["w"], start=w["s"], end=w["e"]) for w in json.loads(out)["words"]]
+
+
 def words(vo_path, beats, timing, model="small", language="en"):
     """Script tokens with start/end times, grouped per beat."""
-    from faster_whisper import WhisperModel
-    m = WhisperModel(model, device="cpu", compute_type="int8")
     from scipy.signal import resample_poly
     x, sr = sf.read(vo_path, dtype="float32")
     x = resample_poly(x, 16000, sr).astype(np.float32)  # hand whisper an array: avoids PyAV version clashes
-    segs, _ = m.transcribe(x, word_timestamps=True, language=language)
-    ww = [w for s in segs for w in (s.words or [])]
+    ww = _asr_words(x, model, language)
     out = []
     for b, tm in zip(beats, timing):
         a, z = tm["start"], tm["start"] + tm["dur"]
@@ -89,7 +107,6 @@ def from_file(src, beats, out_dir, model="small", language="ru"):
     Whisper hears the whole file, the script is laid onto its word clock by characters,
     and every beat gets its start/length from its own words."""
     import subprocess
-    from faster_whisper import WhisperModel
     from scipy.signal import resample_poly
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "vo.wav")
@@ -98,9 +115,7 @@ def from_file(src, beats, out_dir, model="small", language="ru"):
                     "-af", f"adelay={int(LEAD * 1000)}:all=1", path], check=True)
     x, sr = sf.read(path, dtype="float32")
     total = len(x) / sr + 0.6
-    m = WhisperModel(model, device="cpu", compute_type="int8")
-    segs, _ = m.transcribe(resample_poly(x, 1, 3).astype(np.float32), word_timestamps=True, language=language)
-    ww = [w for s in segs for w in (s.words or [])]
+    ww = _asr_words(resample_poly(x, 1, 3).astype(np.float32), model, language)
     clean = lambda t: len(re.sub(r"\W", "", t)) or 1
     xs, ts, c = [0], [ww[0].start if ww else 0.0], 0
     for w in ww:
