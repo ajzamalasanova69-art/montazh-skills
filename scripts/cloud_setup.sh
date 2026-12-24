@@ -18,12 +18,12 @@ if [ ! -f "$M/$ASR/tokens.txt" ]; then
 fi
 YU=https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet
 [ -s "$M/yunet.onnx" ] && [ $(stat -c%s "$M/yunet.onnx") -gt 100000 ] || curl -sSL -o "$M/yunet.onnx" "$YU/face_detection_yunet_2023mar.onnx" || true
-for s in clean-cut reels-motion-titles expert-split red-collage my-style nurserik-studio-hook; do
+for s in clean-cut reels-motion-titles expert-split red-collage my-style nurserik-studio-hook editorial-motion nurs-shym-trip clean-premium motion-graphic room-windows cartoon-3d; do
   T="$R/.claude/skills/$s/template"; P="$R/work/$s"
   [ -d "$T" ] || continue
   [ -d "$P" ] || cp -r "$T" "$P"
   (cd "$P" && npm install --silent --no-audit --no-fund) || echo "npm install failed in $s"
-  case $s in expert-split|red-collage|nurserik-studio-hook) continue;; esac
+  case $s in reels-motion-titles|my-style|clean-cut) ;; *) continue;; esac
   mkdir -p "$P/models"
   [ -e "$P/models/$ASR" ] || ln -s "$M/$ASR" "$P/models/$ASR"
   case $s in reels-motion-titles|my-style) [ -e "$P/models/yunet.onnx" ] || ln -s "$M/yunet.onnx" "$P/models/yunet.onnx";; esac
