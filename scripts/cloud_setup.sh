@@ -18,7 +18,7 @@ if [ ! -f "$M/$ASR/tokens.txt" ]; then
 fi
 YU=https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet
 [ -s "$M/yunet.onnx" ] && [ $(stat -c%s "$M/yunet.onnx") -gt 100000 ] || curl -sSL -o "$M/yunet.onnx" "$YU/face_detection_yunet_2023mar.onnx" || true
-for s in clean-cut reels-motion-titles expert-split red-collage; do
+for s in clean-cut reels-motion-titles expert-split red-collage my-style; do
   T="$R/.claude/skills/$s/template"; P="$R/work/$s"
   [ -d "$T" ] || continue
   [ -d "$P" ] || cp -r "$T" "$P"
@@ -26,8 +26,8 @@ for s in clean-cut reels-motion-titles expert-split red-collage; do
   case $s in expert-split|red-collage) continue;; esac
   mkdir -p "$P/models"
   [ -e "$P/models/$ASR" ] || ln -s "$M/$ASR" "$P/models/$ASR"
-  [ "$s" = reels-motion-titles ] && { [ -e "$P/models/yunet.onnx" ] || ln -s "$M/yunet.onnx" "$P/models/yunet.onnx"; }
-  [ "$s" = reels-motion-titles ] && mkdir -p "$P/public/media" "$P/out"
+  case $s in reels-motion-titles|my-style) [ -e "$P/models/yunet.onnx" ] || ln -s "$M/yunet.onnx" "$P/models/yunet.onnx";; esac
+  case $s in reels-motion-titles|my-style) mkdir -p "$P/public/media" "$P/out";; esac
 done
 PH="$R/.claude/skills/paper-history/setup.sh"
 [ -f "$PH" ] && { bash "$PH" || echo "paper-history setup failed"; }
