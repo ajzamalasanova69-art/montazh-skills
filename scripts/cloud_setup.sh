@@ -23,7 +23,7 @@ for s in clean-cut reels-motion-titles expert-split red-collage my-style nurseri
   [ -d "$T" ] || continue
   [ -d "$P" ] || cp -r "$T" "$P"
   (cd "$P" && npm install --silent --no-audit --no-fund) || echo "npm install failed in $s"
-  case $s in reels-motion-titles|my-style|clean-cut) ;; *) continue;; esac
+  case $s in reels-motion-titles|my-style|clean-cut|room-windows) ;; *) continue;; esac
   mkdir -p "$P/models"
   [ -e "$P/models/$ASR" ] || ln -s "$M/$ASR" "$P/models/$ASR"
   case $s in reels-motion-titles|my-style) [ -e "$P/models/yunet.onnx" ] || ln -s "$M/yunet.onnx" "$P/models/yunet.onnx";; esac
